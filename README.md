@@ -22,7 +22,7 @@ raw.inventory_api (daily, per size)
         │  sql/02_refresh_catalogue.sql  (scheduled daily, ~0.1 GB scanned)
         ▼
 wholesale.catalogue (one row per SKC, sizes nested)
-        │  app re-reads every 15 minutes into memory
+        │  app checks every 15 minutes; reloads into memory only when the table has changed
         ▼
 web app  ── writes ──▶ wholesale.accounts, wholesale.orders, wholesale.price_list
 ```

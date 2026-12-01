@@ -25,6 +25,11 @@ export class FixtureStore {
     ];
   }
 
+  async catalogueVersion() {
+    const file = path.join(this.dir, 'catalogue.json');
+    return fs.existsSync(file) ? String(fs.statSync(file).mtimeMs) : '0';
+  }
+
   async loadCatalogue() {
     const file = path.join(this.dir, 'catalogue.json');
     if (!fs.existsSync(file)) return [];

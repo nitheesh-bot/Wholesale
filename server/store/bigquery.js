@@ -9,6 +9,7 @@ export class BigQueryStore {
   constructor({ projectId, dataset, location }) {
     this.bq = new BigQuery({ projectId });
     this.location = location;
+    this.dataset = dataset;
     this.t = (name) => `\`${projectId}.${dataset}.${name}\``;
   }
 
@@ -18,6 +19,12 @@ export class BigQueryStore {
   }
 
   // ---- catalogue -------------------------------------------------------------
+  // Table metadata read: free, no query. Changes when the daily refresh rebuilds the table.
+  async catalogueVersion() {
+    const [meta] = await this.bq.dataset(this.dataset).table('catalogue').getMetadata();
+    return String(meta.lastModifiedTime);
+  }
+
   loadCatalogue() {
     return this.q(`SELECT * EXCEPT(refreshed_at) FROM ${this.t('catalogue')}`);
   }

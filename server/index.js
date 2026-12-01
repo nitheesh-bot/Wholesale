@@ -13,13 +13,19 @@ export async function start(overrides = {}) {
   if (cfg.dataSource === 'fixture') await store.seedDemoAccounts();
 
   const catalogue = new Catalogue();
+  // Full reload on start, after a price upload and on "Reload stock now".
+  // The timer only checks the table's last-modified time and reloads when the daily refresh has run,
+  // so BigQuery is scanned about once a day, not every 15 minutes.
+  let version = null;
   const reloadCatalogue = async () => {
-    const [rows, prices] = await Promise.all([store.loadCatalogue(), store.loadPrices()]);
+    const [v, rows, prices] = await Promise.all([store.catalogueVersion(), store.loadCatalogue(), store.loadPrices()]);
     catalogue.load(rows, prices);
+    version = v;
     console.log(`Catalogue loaded: ${catalogue.items.length} SKCs, snapshot ${catalogue.snapshotDt}, ${prices.length} prices`);
   };
+  const reloadIfChanged = async () => { if ((await store.catalogueVersion()) !== version) await reloadCatalogue(); };
   await reloadCatalogue();
-  const timer = setInterval(() => reloadCatalogue().catch((e) => console.error('Catalogue reload failed:', e.message)), cfg.refreshMinutes * 60 * 1000);
+  const timer = setInterval(() => reloadIfChanged().catch((e) => console.error('Catalogue reload failed:', e.message)), cfg.refreshMinutes * 60 * 1000);
   timer.unref();
 
   const app = createApp({ store, catalogue, config: cfg, reloadCatalogue });
