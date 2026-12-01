@@ -1,0 +1,33 @@
+// Classification: CONFIDENTIAL
+// Entry point: loads the catalogue into memory, refreshes it on a timer, starts the web server.
+
+import { config } from './config.js';
+import { Catalogue } from './catalogue.js';
+import { createApp } from './app.js';
+import { BigQueryStore } from './store/bigquery.js';
+import { FixtureStore } from './store/fixture.js';
+
+export async function start(overrides = {}) {
+  const cfg = { ...config, ...overrides };
+  const store = cfg.dataSource === 'fixture' ? new FixtureStore(cfg) : new BigQueryStore(cfg);
+  if (cfg.dataSource === 'fixture') await store.seedDemoAccounts();
+
+  const catalogue = new Catalogue();
+  const reloadCatalogue = async () => {
+    const [rows, prices] = await Promise.all([store.loadCatalogue(), store.loadPrices()]);
+    catalogue.load(rows, prices);
+    console.log(`Catalogue loaded: ${catalogue.items.length} SKCs, snapshot ${catalogue.snapshotDt}, ${prices.length} prices`);
+  };
+  await reloadCatalogue();
+  const timer = setInterval(() => reloadCatalogue().catch((e) => console.error('Catalogue reload failed:', e.message)), cfg.refreshMinutes * 60 * 1000);
+  timer.unref();
+
+  const app = createApp({ store, catalogue, config: cfg, reloadCatalogue });
+  const server = await new Promise((resolve) => { const s = app.listen(cfg.port, () => resolve(s)); });
+  console.log(`SUMWON Wholesale running on http://localhost:${server.address().port} (data: ${cfg.dataSource})`);
+  return { server, store, catalogue, close: () => { clearInterval(timer); server.close(); } };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  start().catch((e) => { console.error(e); process.exit(1); });
+}
