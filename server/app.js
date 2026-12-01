@@ -234,8 +234,10 @@ export function createApp({ store, catalogue, config, reloadCatalogue }) {
     if (!rows.length) throw httpError(400, 'The CSV is empty.');
     const out = [];
     const bad = [];
+    let skipped = 0;
     rows.forEach((r, i) => {
       const skc = (r.skc || '').trim();
+      if (skc && !String(r.wsp ?? '').trim()) { skipped++; return; } // blank price in the template: leave unpriced
       const wsp = Number(String(r.wsp || '').replace(/[^0-9.]/g, ''));
       const currency = (r.currency || defaultCurrency).trim().toUpperCase();
       if (!skc || !(wsp > 0) || !/^[A-Z]{3}$/.test(currency)) bad.push(i + 2);
@@ -244,7 +246,7 @@ export function createApp({ store, catalogue, config, reloadCatalogue }) {
     if (bad.length) throw httpError(400, `Rows with a missing SKC, price or currency: ${bad.slice(0, 20).join(', ')}${bad.length > 20 ? '…' : ''}`);
     await store.replacePriceList(priceList, out);
     await reloadCatalogue();
-    res.json({ price_list: priceList, rows: out.length, matched: out.filter((r) => catalogue.bySkc.has(r.skc)).length });
+    res.json({ price_list: priceList, rows: out.length, skipped, matched: out.filter((r) => catalogue.bySkc.has(r.skc)).length });
   }));
 
   app.post('/api/admin/reload', requireAuth, requireAdmin, wrap(async (req, res) => {
@@ -256,6 +258,26 @@ export function createApp({ store, catalogue, config, reloadCatalogue }) {
     const units = catalogue.items.reduce((a, p) => a + p.total_units, 0);
     const priced = catalogue.items.filter((p) => catalogue.prices.has(`default|${p.skc}`)).length;
     res.json({ skcs: catalogue.items.length, units, priced_skcs: priced, snapshot_dt: catalogue.snapshotDt, loaded_at: catalogue.loadedAt, data_source: config.dataSource });
+  });
+
+  // Price template: every clearance SKC, with the current price if one exists.
+  // The team fills in `wsp` and uploads it back. Blank `wsp` rows are skipped on upload.
+  app.get('/api/admin/price-template', requireAuth, requireAdmin, (req, res) => {
+    const priceList = String(req.query.price_list || 'default');
+    const brands = req.query.brand ? new Set(String(req.query.brand).split(',')) : null;
+    const cols = ['skc', 'spu', 'brand', 'title', 'colour', 'category', 'rrp', 'units_available', 'wsp', 'currency'];
+    const cell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const lines = [cols.join(',')];
+    for (const p of catalogue.items) {
+      if (brands && !brands.has(p.brand)) continue;
+      const price = catalogue.prices.get(`${priceList}|${p.skc}`);
+      lines.push([p.skc, p.spu, p.brand, p.title, p.colour, p.category_3, p.rrp, p.total_units, price?.wsp ?? '', price?.currency ?? ''].map(cell).join(','));
+    }
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="wholesale-prices-${priceList}-${catalogue.snapshotDt || 'template'}.csv"`,
+    });
+    res.send('﻿' + lines.join('\r\n') + '\r\n'); // BOM so Excel opens it as UTF-8
   });
 
   app.get('/healthz', (req, res) => res.json({ ok: true, skcs: catalogue.items.length }));
@@ -304,6 +326,6 @@ export function parseCsv(text) {
   row.push(field);
   if (row.some((v) => v !== '')) rows.push(row);
   if (!rows.length) return [];
-  const head = rows[0].map((h) => h.trim().toLowerCase());
+  const head = rows[0].map((h) => h.replace(/^\uFEFF/, '').trim().toLowerCase());
   return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }

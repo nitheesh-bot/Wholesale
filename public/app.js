@@ -206,7 +206,8 @@ function adminView() {
       <label class="field">Currency if not in file<input id="pl-cur" placeholder="GBP" maxlength="3"></label>
       <button class="btn solid">Upload prices</button>
     </form>
-    <div class="note">Uploading replaces the whole price list. SKCs without a price show "WSP on request" to buyers.</div>
+    <div class="acts" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="template">Download price template (.csv)</button></div>
+    <div class="note">The template lists every clearance SKC with its brand, style, RRP and stock, plus any price already loaded. Fill in the <b>wsp</b> column, leave it blank for SKCs you do not want to price, and upload it back. Uploading replaces the whole price list. SKCs without a price show "WSP on request" to buyers.</div>
   </main>`;
 }
 
@@ -282,7 +283,7 @@ document.addEventListener('submit', async (e) => {
       const text = await $('#pl-file').files[0].text();
       const q = new URLSearchParams({ price_list: $('#pl-name').value || 'default', currency: $('#pl-cur').value });
       const r = await api(`/api/admin/price-list?${q}`, { method: 'POST', body: text, headers: { 'Content-Type': 'text/csv' } });
-      toast(`Uploaded ${num(r.rows)} prices. ${num(r.matched)} match clearance SKCs.`); S.result = null; loadAdmin();
+      toast(`Uploaded ${num(r.rows)} prices (${num(r.matched)} match clearance SKCs). ${num(r.skipped)} rows had no price and were skipped.`); S.result = null; loadAdmin();
     } catch (err) { toast(err.message); }
   }
 });
@@ -324,6 +325,7 @@ document.addEventListener('click', async (e) => {
       const a = S.admin.accounts.find((x) => x.account_id === t.dataset.reset);
       return loadAdmin({ created: { email: a.email, temporary_password: r.temporary_password } });
     }
+    if (t.id === 'template') { const pl = $('#pl-name')?.value || 'default'; await downloadSheet(`/api/admin/price-template?price_list=${encodeURIComponent(pl)}`, null, `wholesale-prices-${pl}.csv`); return toast('Price template downloaded'); }
     if (t.id === 'reload') { await api('/api/admin/reload', { method: 'POST' }); S.me = await api('/api/me'); S.result = null; toast('Stock reloaded'); return loadAdmin(); }
   } catch (err) { t.disabled = false; showProblems(err); }
 });

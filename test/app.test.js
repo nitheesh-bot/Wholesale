@@ -102,3 +102,27 @@ test('admin creates a buyer and changes their brands', { skip: !hasFixture }, as
   const lr = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'new@example.com', password: temporary_password }) });
   assert.equal(lr.status, 200);
 });
+
+test('price template downloads, and a partly filled template uploads with blanks skipped', { skip: !hasFixture }, async () => {
+  const admin = await login('admin@example.com');
+  const r = await admin('/api/admin/price-template');
+  assert.equal(r.status, 200);
+  const text = await r.text();
+  const rows = parseCsv(text);
+  assert.equal(rows.length, ctx.catalogue.items.length);
+  assert.deepEqual(Object.keys(rows[0]), ['skc', 'spu', 'brand', 'title', 'colour', 'category', 'rrp', 'units_available', 'wsp', 'currency']);
+  const already = rows.filter((x) => x.wsp).length; // an earlier test priced one SKC; the template keeps it
+  const blank = rows.filter((x) => !x.wsp);
+  blank[0].wsp = '7.25'; blank[1].wsp = '3';
+  const target = blank[0];
+  const cell = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const csv = [Object.keys(rows[0]).join(','), ...rows.map((x) => Object.values(x).map(cell).join(','))].join('\n');
+  const up = await admin('/api/admin/price-list?price_list=default&currency=USD', { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: csv });
+  const body = await up.json();
+  assert.equal(up.status, 200, JSON.stringify(body));
+  assert.equal(body.rows, already + 2);
+  assert.equal(body.skipped, rows.length - already - 2);
+  const again = parseCsv(await (await admin('/api/admin/price-template')).text());
+  assert.equal(again.find((x) => x.skc === target.skc).wsp, '7.25');
+  assert.equal(again.find((x) => x.skc === target.skc).currency, 'USD');
+});
