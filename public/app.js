@@ -292,11 +292,11 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, #scrim');
   if (!t) return;
   try {
-    if (t.dataset.view) return go(t.dataset.view);
+    if (t.dataset.view) return await go(t.dataset.view);
     if (t.id === 'logout') { await api('/api/logout', { method: 'POST' }); S.me = null; S.result = null; return render(); }
-    if (t.dataset.open) return openProduct(t.dataset.open);
+    if (t.dataset.open) return await openProduct(t.dataset.open);
     if (t.id === 'close' || t.id === 'scrim') { S.open = null; return render(); }
-    if (t.dataset.page) { S.page = Number(t.dataset.page); window.scrollTo(0, 0); return loadCatalogue(); }
+    if (t.dataset.page) { S.page = Number(t.dataset.page); window.scrollTo(0, 0); return await loadCatalogue(); }
     if (t.id === 'fillAll') { document.querySelectorAll('.qty:not(:disabled)').forEach((i) => (i.value = i.max)); return updateLineTotal(); }
     if (t.id === 'add') {
       const p = S.open; const sizes = {};
@@ -310,23 +310,23 @@ document.addEventListener('click', async (e) => {
     if (t.id === 'submit') {
       t.disabled = true;
       const r = await api('/api/orders', { method: 'POST', body: { lines: basketLines(), notes: $('#notes')?.value || '' } });
-      S.basket = {}; saveBasket(); toast(`Order ${r.order_id} submitted. The wholesale team will confirm it.`); return go('orders');
+      S.basket = {}; saveBasket(); toast(`Order ${r.order_id} submitted. The wholesale team will confirm it.`); return await go('orders');
     }
-    if (t.dataset.sheet) return downloadSheet(`/api/orders/${encodeURIComponent(t.dataset.sheet)}/sheet`, null, `${t.dataset.sheet}.xlsx`);
+    if (t.dataset.sheet) return await downloadSheet(`/api/orders/${encodeURIComponent(t.dataset.sheet)}/sheet`, null, `${t.dataset.sheet}.xlsx`);
     if (t.dataset.acc) {
       const a = S.admin.accounts.find((x) => x.account_id === t.dataset.acc);
       const brands = a.brands.includes(t.dataset.brand) ? a.brands.filter((b) => b !== t.dataset.brand) : [...a.brands, t.dataset.brand];
       await api(`/api/admin/accounts/${encodeURIComponent(a.account_id)}`, { method: 'PATCH', body: { brands } });
-      return loadAdmin();
+      return await loadAdmin();
     }
-    if (t.dataset.toggle) { await api(`/api/admin/accounts/${encodeURIComponent(t.dataset.toggle)}`, { method: 'PATCH', body: { active: t.dataset.active !== 'true' } }); return loadAdmin(); }
+    if (t.dataset.toggle) { await api(`/api/admin/accounts/${encodeURIComponent(t.dataset.toggle)}`, { method: 'PATCH', body: { active: t.dataset.active !== 'true' } }); return await loadAdmin(); }
     if (t.dataset.reset) {
       const r = await api(`/api/admin/accounts/${encodeURIComponent(t.dataset.reset)}`, { method: 'PATCH', body: { reset_password: true } });
       const a = S.admin.accounts.find((x) => x.account_id === t.dataset.reset);
-      return loadAdmin({ created: { email: a.email, temporary_password: r.temporary_password } });
+      return await loadAdmin({ created: { email: a.email, temporary_password: r.temporary_password } });
     }
     if (t.id === 'template') { const pl = $('#pl-name')?.value || 'default'; await downloadSheet(`/api/admin/price-template?price_list=${encodeURIComponent(pl)}`, null, `wholesale-prices-${pl}.csv`); return toast('Price template downloaded'); }
-    if (t.id === 'reload') { await api('/api/admin/reload', { method: 'POST' }); S.me = await api('/api/me'); S.result = null; toast('Stock reloaded'); return loadAdmin(); }
+    if (t.id === 'reload') { await api('/api/admin/reload', { method: 'POST' }); S.me = await api('/api/me'); S.result = null; toast('Stock reloaded'); return await loadAdmin(); }
   } catch (err) { t.disabled = false; showProblems(err); }
 });
 
