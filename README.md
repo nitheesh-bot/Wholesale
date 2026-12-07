@@ -42,9 +42,11 @@ All filtering happens in the app's memory, so browsing costs nothing in BigQuery
 
 ```bash
 npm install
-npm run dev     # runs on a local sample: data/fixture/catalogue.json
+npm run demo    # runs on a local sample (data/fixture/catalogue.json) at http://localhost:3000
 npm test
 ```
+
+Works the same on Windows, Mac and Linux.
 
 The sample file holds real product and stock data, so it is in `.gitignore` and never committed. Demo logins in local mode: `admin@example.com`, `buyer.a@example.com`, `buyer.b@example.com`, password `demo-password`.
 

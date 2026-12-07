@@ -10,9 +10,10 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "dev": "DATA_SOURCE=fixture node --watch server/index.js",
-    "test": "DATA_SOURCE=fixture node --test test/*.test.js",
-    "create-admin": "node scripts/create-admin.js"
+    "dev": "node --watch scripts/demo.js",
+    "test": "node --test",
+    "create-admin": "node scripts/create-admin.js",
+    "demo": "node scripts/demo.js"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^9.6.1",

@@ -1,14 +1,17 @@
 // Classification: CONFIDENTIAL
 // Entry point: loads the catalogue into memory, refreshes it on a timer, starts the web server.
 
-import { config } from './config.js';
+import { config, checkConfig } from './config.js';
 import { Catalogue } from './catalogue.js';
 import { createApp } from './app.js';
 import { BigQueryStore } from './store/bigquery.js';
 import { FixtureStore } from './store/fixture.js';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 export async function start(overrides = {}) {
   const cfg = { ...config, ...overrides };
+  checkConfig(cfg);
   const store = cfg.dataSource === 'fixture' ? new FixtureStore(cfg) : new BigQueryStore(cfg);
   if (cfg.dataSource === 'fixture') await store.seedDemoAccounts();
 
@@ -34,6 +37,6 @@ export async function start(overrides = {}) {
   return { server, store, catalogue, close: () => { clearInterval(timer); server.close(); } };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   start().catch((e) => { console.error(e); process.exit(1); });
 }

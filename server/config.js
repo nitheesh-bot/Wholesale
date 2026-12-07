@@ -1,4 +1,6 @@
 // Classification: CONFIDENTIAL
+import { fileURLToPath } from 'node:url';
+
 // All settings come from environment variables. See .env.example.
 
 const env = process.env;
@@ -16,10 +18,13 @@ export const config = {
   rrpCurrency: env.RRP_CURRENCY || '',
   sessionSecret: env.SESSION_SECRET || '',
   secureCookies: env.NODE_ENV === 'production',
-  fixtureDir: env.FIXTURE_DIR || new URL('../data/fixture/', import.meta.url).pathname,
+  fixtureDir: env.FIXTURE_DIR || fileURLToPath(new URL('../data/fixture/', import.meta.url)),
 };
 
-if (config.dataSource === 'bigquery' && !config.sessionSecret) {
-  throw new Error('SESSION_SECRET must be set (a long random string) when DATA_SOURCE=bigquery.');
+// Checked in start(), so the demo and tests can load this file without a secret.
+export function checkConfig(cfg) {
+  if (cfg.dataSource === 'bigquery' && !cfg.sessionSecret) {
+    throw new Error('SESSION_SECRET must be set (a long random string) when DATA_SOURCE=bigquery.');
+  }
+  if (!cfg.sessionSecret) cfg.sessionSecret = 'local-dev-only-secret';
 }
-if (!config.sessionSecret) config.sessionSecret = 'local-dev-only-secret';

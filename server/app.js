@@ -6,6 +6,7 @@ import cookieSession from 'cookie-session';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { buildOrderSheet } from './ordersheet.js';
+import { fileURLToPath } from 'node:url';
 
 export function createApp({ store, catalogue, config, reloadCatalogue }) {
   const app = express();
@@ -282,7 +283,7 @@ export function createApp({ store, catalogue, config, reloadCatalogue }) {
 
   app.get('/healthz', (req, res) => res.json({ ok: true, skcs: catalogue.items.length }));
 
-  app.use(express.static(new URL('../public/', import.meta.url).pathname, { maxAge: '1h' }));
+  app.use(express.static(fileURLToPath(new URL('../public/', import.meta.url)), { maxAge: '1h' }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
   // eslint-disable-next-line no-unused-vars
