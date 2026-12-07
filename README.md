@@ -62,4 +62,3 @@ Upload a CSV in Admin with columns `skc`, `wsp` and optionally `currency`. Uploa
 | Wholesale price list for clearance SKCs | Wholesale team |
 | Currency of `retail_price` in `inventory_api` (set `RRP_CURRENCY`) | Data team |
 | Licence check for showing licensed brands (Baby Phat, Playboy, Everlast) to wholesale buyers | Legal / Licensing |
-| Confirm full-size images load by removing `_thumbnail_220x293` from the image link | Wholesale team, on first deploy |

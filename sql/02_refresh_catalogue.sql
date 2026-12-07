@@ -75,11 +75,12 @@ SELECT
     COALESCE(NULLIF(m.image_url, ''), agg.first_pic_url),
     r'^http://', 'https://'
   ) AS image_url,
-  -- SHEIN CDN thumbnails end in _thumbnail_<w>x<h>; removing it requests the full image.
-  -- The app falls back to image_url if the large one fails to load.
+  -- SHEIN CDN images take a size suffix. 405x552 is sharp in the product view at about 0.1 to 0.2 MB;
+  -- the full image (no suffix) is 0.4 to 1.4 MB. Checked 7 Dec 2026.
+  -- The app falls back to image_url if this one fails to load.
   REGEXP_REPLACE(
     REGEXP_REPLACE(COALESCE(NULLIF(m.image_url, ''), agg.first_pic_url), r'^http://', 'https://'),
-    r'_thumbnail_\d+x\d*', ''
+    r'(_thumbnail_\d+x\d*)?(\.[A-Za-z]+)$', r'_thumbnail_405x552\2'
   ) AS image_url_large,
   agg.detail_url,
   agg.first_sale_date,
